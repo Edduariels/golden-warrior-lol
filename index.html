@@ -1,0 +1,1103 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Clash de la Grieta</title>
+<link rel="icon" type="image/svg+xml" href="favicon.svg">
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:ital,wght@0,500;0,600;0,700;0,800;1,700&family=Barlow:wght@400;500;600&family=JetBrains+Mono:wght@500;700&display=swap">
+<style>
+/* Layout: marcador de transmisión arriba (splash dividido), luego cada equipo como fila de 5 cartas verticales; el líder ocupa la primera posición */
+:root {
+  --bg: #0a0d12;
+  --surface: #121821;
+  --surface-2: #19212d;
+  --line: #263142;
+  --fg: #ece7dc;
+  --muted: #8f99a8;
+  --gold: #c8aa6e;
+  --blue: #4a9de0;
+  --red: #e0524a;
+  --win: #4fbf8a;
+  --loss: #e0524a;
+  --font-display: "Barlow Condensed", "Arial Narrow", system-ui, sans-serif;
+  --font-body: "Barlow", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, "SF Mono", Menlo, monospace;
+  --radius: 6px;
+  --ease: cubic-bezier(0.16, 1, 0.3, 1);
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+body {
+  background: var(--bg);
+  color: var(--fg);
+  font-family: var(--font-body);
+  font-size: 15px;
+  line-height: 1.5;
+}
+body::before {
+  content: ""; position: fixed; inset: 0 0 auto;
+  height: env(safe-area-inset-top, 0px); z-index: 10; background: var(--bg);
+}
+.wrap {
+  max-width: 1280px; margin: 0 auto;
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+}
+
+/* ---------- Marcador ---------- */
+.hero { position: relative; overflow: hidden; border-bottom: 1px solid var(--line); }
+.hero__bg { position: absolute; inset: 0; display: grid; grid-template-columns: 1fr 1fr; }
+.hero__bg div { background-size: cover; opacity: .42; }
+.hero__bg .l { background-image: url("bg-draven.jpg"); background-position: 30% 20%; }
+.hero__bg .r { background-image: url("bg-galio.jpg"); background-position: 60% 20%; }
+.hero::after {
+  content: ""; position: absolute; inset: 0;
+  background:
+    linear-gradient(90deg, color-mix(in srgb, var(--blue) 22%, transparent), transparent 40%, transparent 60%, color-mix(in srgb, var(--red) 22%, transparent)),
+    linear-gradient(180deg, color-mix(in srgb, var(--bg) 45%, transparent), var(--bg) 96%);
+}
+.hero .wrap { position: relative; z-index: 1; padding-block: 56px 40px; display: grid; gap: 28px; }
+.when {
+  font-family: var(--font-mono); font-size: 12px; letter-spacing: .14em;
+  text-transform: uppercase; color: var(--gold); text-align: center;
+}
+.board {
+  display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 24px;
+}
+.side { display: grid; gap: 4px; }
+.side--1 { text-align: right; justify-items: end; }
+.side h1, .side h2 {
+  margin: 0; font-family: var(--font-display); font-weight: 800;
+  font-size: clamp(34px, 6vw, 72px); line-height: .95; letter-spacing: -.01em;
+  text-transform: uppercase; text-wrap: balance;
+}
+.side--1 h1 { color: var(--blue); }
+.side--2 h2 { color: var(--red); }
+.side p { margin: 0; color: var(--muted); font-size: 14px; }
+.side p b { color: var(--fg); font-weight: 600; }
+.score {
+  display: grid; grid-template-columns: auto auto auto; align-items: center; gap: 14px;
+  font-family: var(--font-display); font-weight: 700;
+}
+.score .n {
+  font-size: clamp(56px, 9vw, 112px); line-height: 1; font-variant-numeric: tabular-nums;
+  min-width: 1.1ch; text-align: center; transition: transform .5s var(--ease);
+}
+.score .n.bump { animation: bump .6s var(--ease); }
+@keyframes bump { 0% { transform: scale(1.35); color: var(--gold); } 100% { transform: scale(1); } }
+.score .vs { font-size: 20px; color: var(--gold); letter-spacing: .1em; }
+.record {
+  display: flex; justify-content: center; gap: 10px; flex-wrap: wrap;
+}
+.record button {
+  font: 600 14px/1 var(--font-body); color: var(--fg);
+  background: color-mix(in srgb, var(--surface) 80%, transparent);
+  border: 1px solid var(--line); border-radius: var(--radius);
+  padding: 11px 16px; cursor: pointer; white-space: nowrap;
+  transition: transform .15s var(--ease), border-color .2s, background .2s;
+}
+.record button:hover { border-color: var(--gold); }
+.record button:active { transform: scale(.97); }
+.record button[data-win="1"]:hover { background: color-mix(in srgb, var(--blue) 25%, var(--surface)); }
+.record button[data-win="2"]:hover { background: color-mix(in srgb, var(--red) 25%, var(--surface)); }
+.record .ghost { background: transparent; color: var(--muted); }
+:focus-visible { outline: 2px solid var(--gold); outline-offset: 3px; }
+
+/* ---------- Equipos ---------- */
+main { padding-block: 40px 64px; display: grid; gap: 56px; }
+.team { display: grid; gap: 18px; }
+.team__head { display: flex; align-items: baseline; gap: 14px; flex-wrap: wrap; }
+.team__head h3 {
+  margin: 0; font-family: var(--font-display); font-weight: 800; font-size: 34px;
+  text-transform: uppercase; line-height: 1;
+}
+.team--1 h3 { color: var(--blue); }
+.team--2 h3 { color: var(--red); }
+.team__head .wl {
+  font-family: var(--font-mono); font-size: 13px; color: var(--muted);
+}
+.team__head .wl b { color: var(--win); font-weight: 700; }
+.team__head .wl i { color: var(--loss); font-style: normal; font-weight: 700; }
+.roster { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 14px; }
+
+.card {
+  --tc: var(--blue);
+  position: relative; display: block; width: 100%; padding: 0; margin: 0;
+  aspect-ratio: 308 / 560; max-width: 100%;
+  border: 1px solid var(--line); border-radius: var(--radius);
+  background: var(--surface); color: inherit; font: inherit; text-align: left;
+  overflow: hidden; cursor: pointer; isolation: isolate;
+  transition: transform .45s var(--ease), border-color .3s, box-shadow .45s var(--ease);
+}
+.team--2 .card { --tc: var(--red); }
+.card img {
+  position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover;
+  transition: transform .7s var(--ease), filter .5s var(--ease); z-index: -2;
+}
+.card::after {
+  content: ""; position: absolute; inset: 0; z-index: -1;
+  background: linear-gradient(180deg, transparent 45%, color-mix(in srgb, var(--bg) 92%, transparent) 88%);
+  transition: background .4s var(--ease);
+}
+.card__id { position: absolute; left: 0; right: 0; bottom: 0; padding: 14px; display: grid; gap: 2px; }
+.lead {
+  justify-self: start; font-family: var(--font-mono); font-size: 10.5px; font-weight: 700;
+  letter-spacing: .12em; text-transform: uppercase; color: var(--bg); background: var(--gold);
+  padding: 3px 7px; border-radius: 3px; margin-bottom: 6px;
+}
+.card__name {
+  font-family: var(--font-display); font-weight: 700; font-size: 24px; line-height: 1.05;
+  overflow-wrap: anywhere;
+}
+.card__champ { font-size: 13px; color: var(--muted); }
+.card__champ b { color: var(--fg); font-weight: 600; }
+
+.card__stats {
+  position: absolute; inset: auto 0 0 0; padding: 14px;
+  display: grid; gap: 8px;
+  background: color-mix(in srgb, var(--surface) 94%, transparent);
+  border-top: 2px solid var(--tc);
+  transform: translateY(101%); transition: transform .45s var(--ease);
+}
+.card__stats .row { display: flex; justify-content: space-between; gap: 8px; font-size: 13px; }
+.card__stats .row span { color: var(--muted); }
+.card__stats .row b { font-family: var(--font-mono); font-weight: 700; font-size: 12.5px; font-variant-numeric: tabular-nums; }
+.card__stats .none { font-size: 13px; color: var(--muted); }
+.card__stats .hint { font-size: 11.5px; color: var(--gold); }
+
+@media (hover: hover) {
+  .card:hover, .card:focus-visible {
+    transform: translateY(-6px); border-color: var(--tc);
+    box-shadow: 0 18px 40px -18px color-mix(in srgb, var(--tc) 70%, transparent);
+  }
+  .card:hover img, .card:focus-visible img { transform: scale(1.06); filter: saturate(1.15); }
+  .card:hover .card__stats, .card:focus-visible .card__stats { transform: translateY(0); }
+  .card:hover .card__id, .card:focus-visible .card__id { opacity: 0; }
+}
+.card__id { transition: opacity .25s; }
+
+.tier { font-weight: 700; }
+.tier[data-t="iron"] { color: #9b8d86; }
+.tier[data-t="bronze"] { color: #c58a5c; }
+.tier[data-t="silver"] { color: #b4c2cf; }
+.tier[data-t="gold"] { color: #e3bf62; }
+.tier[data-t="platinum"] { color: #4fc2b0; }
+.tier[data-t="emerald"] { color: #3fbf73; }
+.tier[data-t="diamond"] { color: #7d9cf0; }
+.wr-good { color: var(--win); }
+.wr-bad { color: var(--loss); }
+
+/* ---------- Detalle ---------- */
+dialog {
+  width: min(560px, calc(100% - 32px)); max-height: calc(100% - 48px);
+  padding: 0; border: 1px solid var(--line); border-radius: var(--radius);
+  background: var(--surface); color: var(--fg); overflow: auto;
+}
+dialog::backdrop { background: color-mix(in srgb, var(--bg) 78%, transparent); backdrop-filter: blur(4px); }
+dialog[open] { animation: pop .4s var(--ease); }
+@keyframes pop { from { opacity: 0; transform: translateY(14px) scale(.98); } to { opacity: 1; transform: none; } }
+.d-top { display: grid; grid-template-columns: 110px minmax(0, 1fr); gap: 18px; padding: 20px; border-bottom: 1px solid var(--line); }
+.d-top img { width: 110px; aspect-ratio: 308 / 560; object-fit: cover; border-radius: 4px; border: 1px solid var(--line); }
+.d-top h4 { margin: 0; font-family: var(--font-display); font-size: 34px; font-weight: 800; line-height: 1; overflow-wrap: anywhere; }
+.d-meta { display: grid; gap: 6px; align-content: start; }
+.d-meta p { margin: 0; color: var(--muted); font-size: 14px; }
+.d-meta p b { color: var(--fg); }
+.d-team { font-family: var(--font-mono); font-size: 11px; letter-spacing: .12em; text-transform: uppercase; }
+.d-body { padding: 20px; display: grid; gap: 22px; }
+.queues { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.q { background: var(--surface-2); border-radius: 4px; padding: 14px; display: grid; gap: 4px; }
+.q small { color: var(--muted); font-size: 12px; }
+.q .rank { font-family: var(--font-display); font-size: 24px; font-weight: 700; line-height: 1.1; }
+.q .rec { font-family: var(--font-mono); font-size: 12.5px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.wrbar { display: flex; height: 6px; border-radius: 3px; overflow: hidden; margin-top: 6px; }
+.wrbar i { background: var(--win); }
+.wrbar u { background: var(--loss); flex: 1; }
+.d-body h5 { margin: 0 0 10px; font-family: var(--font-display); font-size: 18px; font-weight: 700; text-transform: uppercase; color: var(--gold); }
+.mast { display: grid; gap: 8px; }
+.mast div { display: grid; grid-template-columns: 1fr auto; gap: 12px; font-size: 14px; }
+.mast b { font-family: var(--font-mono); font-size: 13px; font-variant-numeric: tabular-nums; }
+.mast .is-main { color: var(--gold); }
+.empty { color: var(--muted); font-size: 14px; margin: 0; }
+.d-foot { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 0 20px 20px; flex-wrap: wrap; }
+.d-foot a { color: var(--gold); font-size: 14px; }
+.d-foot small { color: var(--muted); font-size: 12px; }
+.close {
+  font: 600 14px/1 var(--font-body); color: var(--fg); background: var(--surface-2);
+  border: 1px solid var(--line); border-radius: var(--radius); padding: 10px 16px; cursor: pointer;
+}
+.close:hover { border-color: var(--gold); }
+
+/* ---------- Grieta 3D ---------- */
+.rift { padding-block: 40px 0; display: grid; gap: 14px; }
+.rift__head { display: flex; justify-content: space-between; align-items: baseline; gap: 12px 20px; flex-wrap: wrap; }
+.rift__head h3 {
+  margin: 0; font-family: var(--font-display); font-weight: 800; font-size: 34px;
+  text-transform: uppercase; line-height: 1; color: var(--gold);
+}
+.rift__head p { margin: 0; color: var(--muted); font-size: 14px; }
+.stage {
+  position: relative; aspect-ratio: 16 / 8; max-width: 100%; border-radius: var(--radius);
+  border: 1px solid var(--line); overflow: hidden; cursor: grab; touch-action: pan-y;
+  background: radial-gradient(ellipse at 50% 40%, var(--surface-2), var(--bg) 75%);
+}
+.stage.dragging { cursor: grabbing; }
+.stage canvas { display: block; width: 100%; height: 100%; }
+.stage .tip {
+  position: absolute; left: 0; top: 0; pointer-events: none; white-space: nowrap;
+  background: var(--surface); border: 1px solid var(--line); border-radius: 4px;
+  padding: 6px 10px; font-size: 13px; transform: translate(-50%, calc(-100% - 14px));
+}
+.stage .tip b { font-family: var(--font-display); font-size: 17px; font-weight: 700; }
+.stage .tip span { color: var(--muted); }
+.stage .fallback { position: absolute; inset: 0; display: grid; place-items: center; color: var(--muted); font-size: 14px; padding: 16px; text-align: center; }
+.legend { display: flex; gap: 18px; flex-wrap: wrap; font-size: 13px; color: var(--muted); }
+.legend span::before {
+  content: ""; display: inline-block; width: 10px; height: 10px; border-radius: 50%;
+  margin-right: 7px; vertical-align: -1px; background: var(--c);
+}
+@media (max-width: 640px) { .stage { aspect-ratio: 1 / 1; } }
+
+/* ---------- Inclinación 3D de cartas ---------- */
+.card__glare {
+  position: absolute; inset: 0; z-index: 1; pointer-events: none; opacity: 0;
+  background: radial-gradient(circle at var(--mx, 50%) var(--my, 30%), color-mix(in srgb, var(--gold) 38%, transparent), transparent 55%);
+  mix-blend-mode: soft-light; transition: opacity .3s;
+}
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+  .card.tilting {
+    transform: perspective(900px) translateY(-6px) rotateX(var(--rx, 0deg)) rotateY(var(--ry, 0deg)) scale(1.02);
+    transition: transform .12s linear, border-color .3s, box-shadow .45s var(--ease);
+  }
+  .card.tilting .card__glare { opacity: 1; }
+  .card.tilting img { transform: scale(1.1) translate(var(--px, 0), var(--py, 0)); transition: transform .12s linear, filter .5s; }
+}
+
+/* ---------- Clasificación ---------- */
+.ladder, .skills { display: grid; gap: 16px; }
+.sec-title {
+  margin: 0; font-family: var(--font-display); font-weight: 800; font-size: 34px;
+  text-transform: uppercase; line-height: 1; color: var(--gold);
+}
+.sec-note { margin: 0; color: var(--muted); font-size: 14px; max-width: 70ch; }
+.table-scroll { overflow-x: auto; border: 1px solid var(--line); border-radius: var(--radius); }
+table { width: 100%; min-width: 1000px; border-collapse: collapse; font-size: 14px; }
+th {
+  text-align: left; font-family: var(--font-mono); font-size: 11px; font-weight: 500; letter-spacing: .08em;
+  text-transform: uppercase; color: var(--muted); padding: 12px 14px; background: var(--surface);
+  border-bottom: 1px solid var(--line); white-space: nowrap;
+}
+td { padding: 14px; vertical-align: top; border-bottom: 1px solid color-mix(in srgb, var(--line) 60%, transparent); }
+tr:last-child td { border-bottom: 0; }
+tbody tr { transition: background .2s; }
+tbody tr:hover { background: color-mix(in srgb, var(--surface) 70%, transparent); }
+.pos { font-family: var(--font-display); font-size: 30px; font-weight: 800; line-height: 1; color: var(--muted); }
+tr.top1 .pos { color: var(--gold); }
+.who { display: grid; grid-template-columns: 40px auto; gap: 2px 12px; align-items: center; }
+.who img { grid-row: span 2; width: 40px; height: 40px; border-radius: 50%; border: 2px solid var(--tc, var(--line)); }
+.who b { font-family: var(--font-display); font-size: 20px; font-weight: 700; line-height: 1; }
+.who small { color: var(--muted); font-size: 12px; }
+.num { font-family: var(--font-mono); font-size: 13px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.sub { display: block; color: var(--muted); font-size: 12px; margin-top: 2px; white-space: normal; max-width: 22ch; }
+.spark { display: block; overflow: visible; }
+.spark text { font-family: var(--font-mono); font-size: 9px; fill: var(--muted); }
+td.traits { width: 34%; min-width: 280px; }
+.badges { display: flex; flex-wrap: wrap; gap: 6px; }
+.badge {
+  position: relative; font: 600 12.5px/1 var(--font-body); padding: 6px 10px; border-radius: 999px;
+  white-space: nowrap; cursor: help; border: 1px solid transparent;
+}
+.badge.good { color: var(--win); background: color-mix(in srgb, var(--win) 14%, transparent); border-color: color-mix(in srgb, var(--win) 35%, transparent); }
+.badge.bad { color: var(--loss); background: color-mix(in srgb, var(--loss) 14%, transparent); border-color: color-mix(in srgb, var(--loss) 35%, transparent); }
+.badge::after {
+  content: attr(data-tip); position: absolute; left: 50%; top: calc(100% + 8px); z-index: 5;
+  width: max-content; max-width: 240px; white-space: normal; text-align: center;
+  font: 500 12.5px/1.4 var(--font-body); color: var(--fg); background: var(--surface-2);
+  border: 1px solid var(--line); border-radius: 4px; padding: 7px 10px;
+  opacity: 0; pointer-events: none; transform: translate(-50%, 4px); transition: opacity .2s, transform .2s var(--ease);
+}
+.badge:hover::after, .badge:focus-visible::after { opacity: 1; transform: translate(-50%, 0); }
+.big-num { display: block; font-size: 16px; font-weight: 700; }
+td { vertical-align: middle; }
+td.nodata { color: var(--muted); font-size: 13px; }
+
+/* ---------- Habilidades ---------- */
+.picker { display: flex; gap: 8px; flex-wrap: wrap; }
+.pick {
+  --tc: var(--blue);
+  display: flex; align-items: center; gap: 8px; padding: 5px 12px 5px 5px; cursor: pointer;
+  background: var(--surface); color: var(--fg); border: 1px solid var(--line); border-radius: 999px;
+  font: 600 13px/1 var(--font-body); transition: border-color .2s, transform .15s var(--ease);
+}
+.pick[data-team="2"] { --tc: var(--red); }
+.pick img { width: 30px; height: 30px; border-radius: 50%; border: 2px solid var(--tc); }
+.pick:hover { border-color: var(--tc); }
+.pick:active { transform: scale(.97); }
+.pick[aria-pressed="true"] { border-color: var(--gold); background: var(--surface-2); }
+.skill-panel {
+  display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr); gap: 20px;
+  border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface); padding: 16px;
+}
+.screen {
+  position: relative; aspect-ratio: 16 / 9; max-width: 100%; border-radius: 4px; overflow: hidden;
+  background: var(--bg) center / cover no-repeat;
+}
+.screen video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.screen .art { position: absolute; inset: 0; background: inherit; filter: blur(2px) brightness(.45); transform: scale(1.05); }
+.screen .big {
+  position: absolute; left: 50%; top: 50%; width: 30%; max-width: 128px; aspect-ratio: 1; border-radius: 8px;
+  transform: translate(-50%, -50%); border: 2px solid var(--gold);
+  box-shadow: 0 0 0 0 color-mix(in srgb, var(--gold) 50%, transparent);
+  animation: cast 1.8s var(--ease) infinite;
+}
+@keyframes cast {
+  0% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--gold) 55%, transparent); transform: translate(-50%, -50%) scale(1); }
+  40% { transform: translate(-50%, -50%) scale(1.06); }
+  100% { box-shadow: 0 0 0 28px transparent; transform: translate(-50%, -50%) scale(1); }
+}
+.screen .key {
+  position: absolute; left: 12px; top: 12px; font-family: var(--font-display); font-weight: 800; font-size: 22px;
+  background: var(--bg); color: var(--gold); border-radius: 4px; padding: 2px 10px;
+}
+.skill-info { display: grid; gap: 14px; align-content: start; min-width: 0; }
+.skill-info h4 { margin: 0; font-family: var(--font-display); font-size: 30px; font-weight: 800; line-height: 1; }
+.skill-info .ttl { color: var(--muted); font-size: 14px; margin: 2px 0 0; }
+.keys { display: flex; gap: 8px; flex-wrap: wrap; }
+.keybtn {
+  position: relative; width: 52px; height: 52px; padding: 0; border-radius: 6px; cursor: pointer; overflow: hidden;
+  border: 2px solid var(--line); background: var(--bg); transition: border-color .2s, transform .15s var(--ease);
+}
+.keybtn img { width: 100%; height: 100%; display: block; }
+.keybtn span {
+  position: absolute; right: 2px; bottom: 1px; font: 700 11px/1 var(--font-mono); color: var(--fg);
+  background: color-mix(in srgb, var(--bg) 80%, transparent); padding: 2px 3px; border-radius: 2px;
+}
+.keybtn:hover { border-color: var(--muted); }
+.keybtn:active { transform: scale(.95); }
+.keybtn[aria-pressed="true"] { border-color: var(--gold); }
+.skill-name { margin: 0; font-family: var(--font-display); font-size: 22px; font-weight: 700; color: var(--gold); }
+.skill-desc { margin: 0; font-size: 14px; color: var(--fg); max-width: 60ch; }
+.skill-player { margin: 0; font-size: 13px; color: var(--muted); }
+@media (max-width: 900px) { .skill-panel { grid-template-columns: 1fr; } }
+
+.d-skills {
+  font: 600 14px/1 var(--font-body); color: var(--bg); background: var(--gold); border: 0;
+  border-radius: var(--radius); padding: 10px 16px; cursor: pointer;
+}
+
+footer { border-top: 1px solid var(--line); }
+footer .wrap { padding-block: 22px 32px; color: var(--muted); font-size: 13px; }
+footer p { margin: 0; max-width: 70ch; }
+
+/* ---------- Móvil ---------- */
+@media (max-width: 900px) {
+  .roster { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .roster .card:first-child { grid-column: 1 / -1; aspect-ratio: 16 / 11; }
+  .roster .card:first-child img { object-position: 50% 18%; }
+}
+@media (max-width: 640px) {
+  .board { grid-template-columns: 1fr; gap: 10px; justify-items: center; text-align: center; }
+  .side--1, .side--2 { text-align: center; justify-items: center; }
+  .score { order: 2; }
+  .side--2 { order: 3; }
+  .queues { grid-template-columns: 1fr; }
+  .d-top { grid-template-columns: 84px minmax(0, 1fr); }
+  .d-top img { width: 84px; }
+}
+@media (hover: none) {
+  .card__stats { position: static; transform: none; border-top-width: 2px; }
+  .card { aspect-ratio: auto; display: flex; flex-direction: column; }
+  .card .card__media { position: relative; aspect-ratio: 308 / 420; overflow: hidden; }
+  .roster .card:first-child .card__media { aspect-ratio: 16 / 9; }
+  .roster .card:first-child { aspect-ratio: auto; }
+}
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation: none !important; transition: none !important; }
+}
+</style>
+<style>html,body{margin:0}img{max-width:100%}[hidden]{display:none!important}</style>
+</head>
+<body>
+
+<header class="hero">
+  <div class="hero__bg" aria-hidden="true"><div class="l"></div><div class="r"></div></div>
+  <div class="wrap">
+    <div class="when" id="when">Hoy, martes 27 de octubre · Servidor LAN</div>
+    <div class="board">
+      <div class="side side--1">
+        <h1>Equipo 1</h1>
+        <p>Liderado por <b>Kinga Z</b></p>
+      </div>
+      <div class="score" aria-live="polite">
+        <span class="n" id="s1">0</span>
+        <span class="vs">VS</span>
+        <span class="n" id="s2">0</span>
+      </div>
+      <div class="side side--2">
+        <h2>Equipo 2</h2>
+        <p>Liderado por <b>Cazamancós</b></p>
+      </div>
+    </div>
+    <div class="record">
+      <button type="button" id="win1" data-win="1">Ganó Equipo 1</button>
+      <button type="button" id="win2" data-win="2">Ganó Equipo 2</button>
+      <button type="button" id="reset" class="ghost">Reiniciar serie</button>
+    </div>
+  </div>
+</header>
+
+<section class="wrap rift" aria-labelledby="rift-title">
+  <div class="rift__head">
+    <h3 id="rift-title">La Grieta del Invocador</h3>
+    <p>Arrastra para girar el mapa. Click en una ficha para ver al jugador.</p>
+  </div>
+  <div class="stage" id="stage">
+    <div class="tip" id="tip" hidden></div>
+  </div>
+  <div class="legend">
+    <span style="--c: var(--blue)">Equipo 1, lado azul</span>
+    <span style="--c: var(--red)">Equipo 2, lado rojo</span>
+  </div>
+</section>
+
+<main class="wrap" id="teams"></main>
+
+<section class="wrap ladder" aria-labelledby="ladder-title">
+  <h3 class="sec-title" id="ladder-title">Clasificación por elo</h3>
+  <p class="sec-note">Ordenados por su rango actual en Solo/Duo. Pasa el mouse sobre una etiqueta para ver de dónde sale.</p>
+  <div class="table-scroll">
+    <table>
+      <thead><tr>
+        <th>#</th><th>Jugador</th><th>Solo/Duo</th><th>Winrate</th><th>KDA</th><th>Trayectoria</th><th>Etiquetas</th>
+      </tr></thead>
+      <tbody id="ladder"></tbody>
+    </table>
+  </div>
+</section>
+
+<section class="wrap skills" id="habilidades" aria-labelledby="skills-title" style="padding-block: 56px 64px">
+  <h3 class="sec-title" id="skills-title">Habilidades de los mains</h3>
+  <div class="picker" id="picker" role="group" aria-label="Elegir campeón"></div>
+  <div class="skill-panel">
+    <div class="screen" id="screen"></div>
+    <div class="skill-info" id="skill-info"></div>
+  </div>
+</section>
+
+<dialog id="detail" aria-labelledby="d-name"></dialog>
+
+<footer>
+  <div class="wrap">
+    <p>Estadísticas tomadas de op.gg (LAN) el 27/10/2026. Los jugadores sin estadísticas no tienen un perfil encontrado con ese nombre y el tag #LAN. El marcador se guarda solo en este navegador.</p>
+  </div>
+</footer>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+const TEAMS = [
+  {
+    id: 1, name: "Equipo 1",
+    players: [
+      { name: "Kinga Z", lead: true, champ: "Draven" },
+      { name: "Blu", champ: "Ezreal" },
+      { name: "Eurkevincopix23", champ: "Yasuo" },
+      { name: "Kleber", champ: "Garen" },
+      {
+        name: "Fxbrizzio", champ: "Lux", riot: "Fxbrizzio#LAN", level: 173, kda: 2.51,
+        solo: { tier: "Bronze 1", lp: 31, w: 13, l: 15 },
+        flex: { tier: "Bronze 4", lp: 75, w: 54, l: 58 },
+        mastery: [["Lux", 219565], ["Ezreal", 176122], ["Veigar", 122453], ["Brand", 101922]],
+        kp: 48, wr20: 50, role: "Support 81%",
+        hist: [["S2021", "Bronze 1", 44]],
+        tags: [
+          ["good", "Main de verdad", "Lux es su campeón con más maestría (219 mil puntos)"],
+          ["good", "Support puro", "Juega support el 81% de sus partidas"],
+          ["bad", "Elo más bajo", "Bronce 1, el rango más bajo de los encontrados"],
+          ["bad", "Novato en solo", "Solo 28 partidas de Solo/Duo esta temporada"]
+        ]
+      }
+    ]
+  },
+  {
+    id: 2, name: "Equipo 2",
+    players: [
+      {
+        name: "Cazamancós", lead: true, champ: "Galio", riot: "Cazamancós#LAN", level: 154, kda: 2.51,
+        solo: { tier: "Silver 3", lp: 68, w: 159, l: 167 },
+        flex: { tier: "Bronze 3", lp: 89, w: 49, l: 67 },
+        mastery: [["Galio", 383493], ["Garen", 80889], ["Diana", 37842], ["Zac", 36654]],
+        kp: 44, wr20: 30, role: "Mid 59%",
+        hist: [["S2020", "Silver 2", 11], ["S2021", "Gold 4", 28], ["S2022", "Silver 4", 26], ["S2023 S1", "Silver 4", 0], ["S2024 S1", "Bronze 3", 0]],
+        tags: [
+          ["good", "One-trick Galio", "383 mil puntos de maestría con Galio, casi 5 veces su segundo campeón"],
+          ["good", "Adicto al ranked", "326 partidas de Solo/Duo esta temporada, el que más juega"],
+          ["bad", "Mala racha", "Ganó solo 6 de sus últimas 20 partidas (30%)"],
+          ["bad", "Flex flojo", "42% de winrate en Flex"]
+        ]
+      },
+      {
+        name: "Edduariels", champ: "Mordekaiser", riot: "Edduariels#LAN", level: 325, kda: 2.03,
+        solo: { tier: "Silver 2", lp: 50, w: 19, l: 26 },
+        flex: { tier: "Silver 2", lp: 20, w: 53, l: 65 },
+        mastery: [["Jinx", 242355], ["Fiora", 242345], ["Mordekaiser", 180968], ["Akali", 128251]],
+        kp: 42, wr20: 45, role: "ADC 39%, Top 32%",
+        hist: [["S2023 S1", "Silver 3", 18], ["S2023 S2", "Silver 2", 53], ["S2024 S1", "Gold 4", 2], ["S2024 S2", "Silver 4", 56], ["S2025", "Silver 3", 0]],
+        tags: [
+          ["good", "Versátil", "Reparte sus partidas entre ADC (39%), top (32%) y mid (20%)"],
+          ["good", "Veterano", "Nivel 325, la cuenta con más horas de las encontradas"],
+          ["bad", "Winrate bajo", "42% de victorias en Solo/Duo esta temporada"],
+          ["bad", "KDA bajo", "2.03, el KDA más bajo de los encontrados"],
+          ["bad", "Lejos de las peleas", "Participa solo en el 42% de los asesinatos de su equipo"]
+        ]
+      },
+      {
+        name: "Frabra", champ: "Xayah", riot: "frabra#LAN", level: 500, kda: 3.33,
+        solo: { tier: "Platinum 3", lp: 1, w: 53, l: 57 },
+        flex: { tier: "Emerald 4", lp: 0, w: 20, l: 19 },
+        mastery: [["Ekko", 704440], ["Viego", 237585], ["Viktor", 219513], ["Yone", 160215]],
+        kp: 53, wr20: 50, role: "Jungla 91%",
+        hist: [["S2023 S2", "Emerald 4", 1], ["S2024 S1", "Emerald 4", 1], ["S2024 S2", "Emerald 4", 9], ["S2024 S3", "Platinum 4", 0], ["S2025", "Platinum 4", 0]],
+        tags: [
+          ["good", "Mejor elo", "Platino 3, con temporadas pasadas en Esmeralda"],
+          ["good", "KDA alto", "3.33 en sus últimas 20 partidas, el mejor de los encontrados"],
+          ["good", "Siempre en la pelea", "Participa en el 53% de los asesinatos de su equipo"],
+          ["bad", "Fuera de su rol", "Es jungla el 91% del tiempo"],
+          ["bad", "Xayah sin maestría", "Xayah no está entre sus campeones con más maestría"]
+        ]
+      },
+      {
+        name: "GeorgeMJ24", champ: "Jinx", riot: "GeorgeMJ24#LAN", level: 174,
+        mastery: [["Jinx", 134993], ["Yone", 65429], ["Veigar", 54372], ["Lux", 46317]],
+        hist: [["S2020", "Gold 4", 30], ["S2021", "Platinum 4", 1], ["S2022", "Gold 4", 29], ["S2025", "Silver 3", 72]],
+        tags: [
+          ["good", "Ex Platino", "Llegó a Platino 4 en la temporada 2021"],
+          ["good", "Main de verdad", "Jinx es su campeón con más maestría (135 mil puntos)"],
+          ["bad", "Inactivo en ranked", "No tiene partidas clasificatorias esta temporada"]
+        ]
+      },
+      { name: "Isaco05", champ: "Veigar" }
+    ]
+  }
+];
+
+const TIER_ES = { Iron: "Hierro", Bronze: "Bronce", Silver: "Plata", Gold: "Oro", Platinum: "Platino", Emerald: "Esmeralda", Diamond: "Diamante" };
+const fmt = n => n.toLocaleString("es-EC");
+const wr = q => Math.round(q.w * 100 / (q.w + q.l));
+const esc = s => String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+function tierHtml(t) {
+  const [en, div] = t.split(" ");
+  return `<span class="tier" data-t="${en.toLowerCase()}">${TIER_ES[en] || en} ${div || ""}</span>`;
+}
+function wrHtml(q) {
+  const v = wr(q);
+  return `<span class="${v >= 50 ? "wr-good" : "wr-bad"}">${v}%</span>`;
+}
+
+/* ---------- Marcador (por navegador) ---------- */
+let score = { 1: 0, 2: 0 };
+try { const s = JSON.parse(localStorage.getItem("clash-score") || "null"); if (s) score = s; } catch (e) {}
+function paintScore(bump) {
+  for (const id of [1, 2]) {
+    const el = document.getElementById("s" + id);
+    el.textContent = score[id];
+    document.querySelectorAll(`[data-wl="${id}"]`).forEach(w => {
+      const other = id === 1 ? 2 : 1;
+      w.innerHTML = `<b>${score[id]}V</b> - <i>${score[other]}D</i>`;
+    });
+    if (bump === id) { el.classList.remove("bump"); void el.offsetWidth; el.classList.add("bump"); }
+  }
+  try { localStorage.setItem("clash-score", JSON.stringify(score)); } catch (e) {}
+}
+document.getElementById("win1").onclick = () => { score[1]++; paintScore(1); };
+document.getElementById("win2").onclick = () => { score[2]++; paintScore(2); };
+document.getElementById("reset").onclick = () => { score = { 1: 0, 2: 0 }; paintScore(); };
+
+/* ---------- Cartas ---------- */
+function statsHtml(p) {
+  if (!p.solo && p.hist) {
+    const last = p.hist[p.hist.length - 1];
+    return `
+    <div class="row"><span>Solo/Duo</span><b>Sin clasificar</b></div>
+    <div class="row"><span>${last[0]}</span><b>${tierHtml(last[1])} ${last[2]} LP</b></div>
+    <div class="row"><span>Nivel</span><b>${p.level}</b></div>
+    <span class="hint">Click para ver todo</span>`;
+  }
+  if (!p.solo) return `<p class="none">Sin estadísticas en op.gg</p><span class="hint">Click para ver ficha</span>`;
+  return `
+    <div class="row"><span>Solo/Duo</span><b>${tierHtml(p.solo.tier)} ${p.solo.lp} LP</b></div>
+    <div class="row"><span>Récord</span><b>${p.solo.w}V ${p.solo.l}D · ${wrHtml(p.solo)}</b></div>
+    <div class="row"><span>KDA</span><b>${p.kda.toFixed(2)}</b></div>
+    <div class="row"><span>Nivel</span><b>${p.level}</b></div>
+    <span class="hint">Click para ver todo</span>`;
+}
+const main = document.getElementById("teams");
+main.innerHTML = TEAMS.map(t => `
+  <section class="team team--${t.id}" aria-labelledby="t${t.id}">
+    <div class="team__head">
+      <h3 id="t${t.id}">${t.name}</h3>
+      <span class="wl" data-wl="${t.id}"></span>
+    </div>
+    <div class="roster">
+      ${t.players.map((p, i) => `
+        <button type="button" class="card" data-t="${t.id}" data-i="${i}" aria-label="${esc(p.name)}, main ${p.champ}. Ver estadísticas">
+          <div class="card__media">
+            <img src="champs/${p.champ}.jpg" alt="" loading="${t.id === 1 ? "eager" : "lazy"}">
+          </div>
+          <span class="card__glare" aria-hidden="true"></span>
+          <div class="card__id">
+            ${p.lead ? `<span class="lead">Líder</span>` : ""}
+            <span class="card__name">${esc(p.name)}</span>
+            <span class="card__champ">Main <b>${p.champ}</b></span>
+          </div>
+          <div class="card__stats">${statsHtml(p)}</div>
+        </button>`).join("")}
+    </div>
+  </section>`).join("");
+
+/* En pantallas táctiles la imagen va en un bloque propio y el nombre encima de ella */
+if (matchMedia("(hover: none)").matches) {
+  document.querySelectorAll(".card").forEach(c => {
+    const media = c.querySelector(".card__media");
+    media.appendChild(c.querySelector(".card__id"));
+    media.querySelector("img").style.zIndex = "0";
+    media.querySelector(".card__id").style.zIndex = "1";
+  });
+}
+
+/* ---------- Detalle ---------- */
+const dlg = document.getElementById("detail");
+function queueHtml(label, q) {
+  if (!q) return `<div class="q"><small>${label}</small><span class="rank">Sin clasificar</span></div>`;
+  const v = wr(q);
+  return `<div class="q">
+    <small>${label}</small>
+    <span class="rank">${tierHtml(q.tier)}</span>
+    <span class="rec">${q.lp} LP · ${q.w}V ${q.l}D · ${wrHtml(q)}</span>
+    <div class="wrbar" aria-hidden="true"><i style="width:${v}%"></i><u></u></div>
+  </div>`;
+}
+function openDetail(t, p) {
+  const color = t.id === 1 ? "var(--blue)" : "var(--red)";
+  const link = p.riot ? `<a href="https://www.op.gg/summoners/lan/${encodeURIComponent(p.riot.replace("#", "-"))}" target="_blank" rel="noopener">Abrir en op.gg</a>` : `<small>Perfil no encontrado en op.gg LAN</small>`;
+  dlg.innerHTML = `
+    <div class="d-top">
+      <img src="champs/${p.champ}.jpg" alt="${p.champ}">
+      <div class="d-meta">
+        <span class="d-team" style="color:${color}">${t.name}${p.lead ? " · Líder" : ""}</span>
+        <h4 id="d-name">${esc(p.name)}</h4>
+        <p>Main <b>${p.champ}</b></p>
+        ${p.riot ? `<p>${esc(p.riot)} · Nivel <b>${p.level}</b>${p.kda ? ` · KDA <b>${p.kda.toFixed(2)}</b>` : ""}</p>` : ""}
+      </div>
+    </div>
+    <div class="d-body">
+      ${p.riot ? `
+        <div class="queues">${queueHtml("Solo/Duo", p.solo)}${queueHtml("Flexible", p.flex)}</div>
+        <div>
+          <h5>Maestría</h5>
+          <div class="mast">${p.mastery.map(([c, pts]) => `<div class="${c === p.champ ? "is-main" : ""}"><span>${c}</span><b>${fmt(pts)} pts</b></div>`).join("")}</div>
+        </div>`
+      : `<p class="empty">No hay estadísticas de este jugador en op.gg LAN. Si su Riot ID usa otro tag (por ejemplo Nombre#1234), se puede agregar después.</p>`}
+    </div>
+    <div class="d-foot">
+      ${link}
+      <span style="display:flex; gap:8px">
+        <button type="button" class="d-skills" id="d-skills">Ver habilidades</button>
+        <button type="button" class="close" id="d-close">Cerrar</button>
+      </span>
+    </div>`;
+  document.getElementById("d-close").onclick = () => dlg.close();
+  document.getElementById("d-skills").onclick = () => {
+    dlg.close();
+    showChamp(p.champ, "Q");
+    document.getElementById("habilidades").scrollIntoView({ behavior: REDUCE ? "auto" : "smooth" });
+  };
+  if (dlg.showModal) dlg.showModal(); else dlg.setAttribute("open", "");
+}
+dlg.addEventListener("click", e => { if (e.target === dlg) dlg.close(); });
+main.addEventListener("click", e => {
+  const c = e.target.closest(".card");
+  if (!c) return;
+  const t = TEAMS.find(x => x.id === +c.dataset.t);
+  openDetail(t, t.players[+c.dataset.i]);
+});
+
+paintScore();
+
+const REDUCE = matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+/* ---------- Clasificación por elo ---------- */
+const TIER_ORDER = ["Iron", "Bronze", "Silver", "Gold", "Platinum", "Emerald", "Diamond"];
+function eloValue(tier, lp) {
+  const [en, div] = tier.split(" ");
+  return TIER_ORDER.indexOf(en) * 4 + (4 - +div) + lp / 100;
+}
+const Y_MIN = eloValue("Bronze 4", 0), Y_MAX = eloValue("Emerald 1", 0);
+function sparkHtml(p) {
+  const pts = p.solo ? [...p.hist, ["Hoy", p.solo.tier, p.solo.lp]] : p.hist;
+  const W = 170, H = 46, pad = 6;
+  const x = i => pts.length === 1 ? W / 2 : pad + i * (W - pad * 2) / (pts.length - 1);
+  const y = v => H - pad - (Math.min(Y_MAX, Math.max(Y_MIN, v)) - Y_MIN) / (Y_MAX - Y_MIN) * (H - pad * 2);
+  const vals = pts.map(q => eloValue(q[1], q[2]));
+  const line = vals.map((v, i) => `${x(i).toFixed(1)},${y(v).toFixed(1)}`).join(" ");
+  const peak = pts[vals.indexOf(Math.max(...vals))];
+  const tc = p.team === 1 ? "var(--blue)" : "var(--red)";
+  const title = pts.map(q => `${q[0]}: ${q[1]} ${q[2]} LP`).join(", ");
+  return `<svg class="spark" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(title)}">
+      <title>${esc(title)}</title>
+      <polyline points="${line}" fill="none" stroke="${tc}" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
+      ${vals.map((v, i) => `<circle cx="${x(i).toFixed(1)}" cy="${y(v).toFixed(1)}" r="${i === vals.length - 1 ? 3.5 : 2.2}" fill="${i === vals.length - 1 ? "var(--gold)" : tc}"/>`).join("")}
+    </svg>
+    <span class="sub">${pts[0][0]} a ${p.solo ? "hoy" : pts[pts.length - 1][0]} · Pico: ${tierHtml(peak[1])} (${peak[0]})</span>`;
+}
+(function renderLadder() {
+  const all = TEAMS.flatMap(t => t.players.map(p => Object.assign(p, { team: t.id })));
+  /* Primero los que tienen rango esta temporada; después los que solo tienen historial */
+  const lastVal = p => { const h = p.hist[p.hist.length - 1]; return eloValue(h[1], h[2]); };
+  const ranked = [
+    ...all.filter(p => p.solo).sort((a, b) => eloValue(b.solo.tier, b.solo.lp) - eloValue(a.solo.tier, a.solo.lp)),
+    ...all.filter(p => !p.solo && p.hist).sort((a, b) => lastVal(b) - lastVal(a))
+  ];
+  const rest = all.filter(p => !p.solo && !p.hist);
+  const who = p => `<div class="who" style="--tc: ${p.team === 1 ? "var(--blue)" : "var(--red)"}">
+      <img src="icons/${p.champ}.png" alt="">
+      <b>${esc(p.name)}</b>
+      <small>Equipo ${p.team} · ${p.champ}${p.role ? " · " + p.role : ""}</small>
+    </div>`;
+  document.getElementById("ladder").innerHTML =
+    ranked.map((p, i) => `<tr class="${i === 0 ? "top1" : ""}">
+      <td><span class="pos">${i + 1}</span></td>
+      <td>${who(p)}</td>
+      ${p.solo ? `
+      <td class="num">${tierHtml(p.solo.tier)} ${p.solo.lp} LP<span class="sub">Flex: ${tierHtml(p.flex.tier)}</span></td>
+      <td class="num"><span class="big-num">${wrHtml(p.solo)}</span><span class="sub">${p.solo.w}V ${p.solo.l}D</span></td>
+      <td class="num"><span class="big-num">${p.kda.toFixed(2)}</span><span class="sub">KP ${p.kp}%</span></td>` : `
+      <td class="num">Sin clasificar<span class="sub">${p.hist[p.hist.length - 1][0]}: ${tierHtml(p.hist[p.hist.length - 1][1])} ${p.hist[p.hist.length - 1][2]} LP</span></td>
+      <td class="num"><span class="big-num">-</span></td>
+      <td class="num"><span class="big-num">-</span></td>`}
+      <td>${sparkHtml(p)}</td>
+      <td class="traits"><div class="badges">
+        ${p.tags.map(([kind, label, why]) => `<span class="badge ${kind}" tabindex="0" title="${esc(why)}" data-tip="${esc(why)}">${label}</span>`).join("")}
+      </div></td>
+    </tr>`).join("") +
+    rest.map(p => `<tr>
+      <td><span class="pos">-</span></td>
+      <td>${who(p)}</td>
+      <td class="nodata" colspan="5">Sin perfil en op.gg LAN con este nombre. No se puede clasificar.</td>
+    </tr>`).join("");
+})();
+
+/* ---------- Habilidades ---------- */
+const SPELLS = {"Draven": {"key": 119, "title": "el Glorioso Ejecutor", "spells": [{"k": "P", "name": "League of Draven", "desc": "Draven obtiene Adoración de sus seguidores cuando atrapa un Hacha Giratoria o cuando mata a un súbdito, monstruo o torre. Asesinar campeones enemigos le otorga oro adicional a Draven según la cantidad de Adoración que tenga.", "img": "Draven_passive.png"}, {"k": "Q", "name": "Hacha Giratoria", "desc": "El siguiente ataque de Draven infligirá daño físico adicional. Esta hacha rebotará del enemigo hacia el aire. Si Draven la atrapa, preparará automáticamente otra Hacha Giratoria. Draven puede manejar dos Hachas Giratorias al mismo tiempo.", "img": "DravenSpinning.png"}, {"k": "W", "name": "Impulso Sangriento", "desc": "Draven obtiene velocidad de movimiento y de ataque aumentadas. La velocidad de movimiento adicional se reduce rápidamente a lo largo de su duración. Atrapar un Hacha Giratoria restablecerá el enfriamiento de Impulso Sangriento.", "img": "DravenFury.png"}, {"k": "E", "name": "Apártate", "desc": "Draven lanza sus hachas, lo que inflige daño físico a los objetivos impactados y los lanza a un lado. Los objetivos impactados quedan ralentizados.", "img": "DravenDoubleShot.png"}, {"k": "R", "name": "Muerte Rodante", "desc": "Draven arroja dos hachas gigantes que infligen daño físico a cada unidad alcanzada. Muerte Rodante revierte lentamente su dirección y regresa a Draven después de impactar a un campeón enemigo. Draven también puede activar esta habilidad mientras las hachas estén a medio trayecto para hacer que vuelvan antes. Inflige menos daño por cada unidad impactada y se reinicia cuando las hachas revierten su dirección. Ejecuta a los enemigos que tienen menos vida que el número de acumulaciones de Adoración de Draven.", "img": "DravenRCast.png"}]}, "Ezreal": {"key": 81, "title": "el Explorador Pródigo", "spells": [{"k": "P", "name": "Fuerza de Hechizo Creciente", "desc": "Ezreal obtiene velocidad de ataque que aumenta cada vez que acierta uno de sus hechizos. Se acumula hasta 5 veces.", "img": "Ezreal_RisingSpellForce.png"}, {"k": "Q", "name": "Disparo Místico", "desc": "Ezreal dispara un rayo de energía dañino que reduce ligeramente todos sus enfriamientos si impacta a una unidad enemiga.", "img": "EzrealQ.png"}, {"k": "W", "name": "Flujo de Esencia", "desc": "Ezreal dispara un orbe que se adhiere al primer campeón u objetivo alcanzado. Si Ezreal ataca a un enemigo con el orbe, lo detona e inflige daño.", "img": "EzrealW.png"}, {"k": "E", "name": "Desplazamiento Arcano", "desc": "Ezreal se teletransporta a una ubicación cercana y le dispara un rayo dirigido a la unidad enemiga más cercana. Da prioridad a los enemigos afectados por Flujo de Esencia.", "img": "EzrealE.png"}, {"k": "R", "name": "Descarga de Tiros Certeros", "desc": "Ezreal concentra su poder para lanzar una poderosa ráfaga de energía que inflige daño masivo a todas las unidades a su paso (el daño se reduce para súbditos y monstruos no épicos).", "img": "EzrealR.png"}]}, "Yasuo": {"key": 157, "title": "el Imperdonable", "spells": [{"k": "P", "name": "Camino del Vagabundo", "desc": "Aumenta la probabilidad de golpe crítico de Yasuo. Además, Yasuo acumula para un escudo en cuanto se mueve. El escudo se activa cuando recibe daño de un campeón o un monstruo.", "img": "Yasuo_Passive.png"}, {"k": "Q", "name": "Tempestad de Acero", "desc": "Ataca hacia adelante y daña a todos los enemigos a su paso. Al impacto, otorga acumulaciones de Tormenta Creciente durante unos segundos. Con 2 acumulaciones, Tempestad de Acero proyecta un remolino que lanza al objetivo por el aire . Tempestad de Acero se comporta como un ataque básico y progresa con los mismos efectos.", "img": "YasuoQ1Wrapper.png"}, {"k": "W", "name": "Muro de Viento", "desc": "Crea un muro en movimiento que bloquea todos los proyectiles rivales durante 4 seg.", "img": "YasuoW.png"}, {"k": "E", "name": "Hoja al Viento", "desc": "Atraviesa al objetivo enemigo e inflige daño mágico. Cada lanzamiento aumenta el daño del siguiente desplazamiento, hasta un máximo. No se puede relanzar contra el mismo enemigo durante unos seg. Si Tempestad de Acero se lanza mientras te desplazas, atacará en forma de círculo.", "img": "YasuoE.png"}, {"k": "R", "name": "Último Aliento", "desc": "Se desplaza hacia un campeón enemigo en el aire , lo que inflige daño físico y mantiene en el aire a todos los enemigos en el área. Otorga el máximo de Flujo, pero reinicia todas las acumulaciones de Tormenta Creciente. Por un periodo, los golpes críticos de Yasuo otorgan penetración de armadura adicional.", "img": "YasuoR.png"}]}, "Garen": {"key": 86, "title": "el Poder de Demacia", "spells": [{"k": "P", "name": "Perseverancia", "desc": "Si Garen no ha recibido ataques de ningún tipo recientemente, se regenerará un porcentaje de su vida máxima cada segundo.", "img": "Garen_Passive.png"}, {"k": "Q", "name": "Golpe Decisivo", "desc": "Garen obtiene un aumento de velocidad de movimiento y se libera de todas las ralentizaciones que lo afectan. Su siguiente ataque impactará un área vital de su enemigo, le infligirá daño adicional y lo silenciará.", "img": "GarenQ.png"}, {"k": "W", "name": "Coraje", "desc": "Al matar enemigos, Garen aumenta su armadura y su resistencia mágica de forma pasiva. Además, puede activar esta habilidad para obtener un escudo y algo de tenacidad durante unos segundos, seguido de una reducción de daño menor durante un periodo de tiempo más prolongado.", "img": "GarenW.png"}, {"k": "E", "name": "Juicio", "desc": "Garen gira rápidamente su espada alrededor de él, lo que inflige daño físico a los enemigos cercanos.", "img": "GarenE.png"}, {"k": "R", "name": "Justicia Demaciana", "desc": "Garen invoca todo el poder de Demacia para ejecutar a un campeón enemigo.", "img": "GarenR.png"}]}, "Lux": {"key": 99, "title": "la Dama Luminosa", "spells": [{"k": "P", "name": "Iluminación", "desc": "Los hechizos dañinos de Lux cargan de energía al objetivo durante algunos segundos. Su siguiente ataque desata la energía e inflige daño mágico adicional al objetivo (según el nivel de Lux).", "img": "LuxIlluminatingFraulein.png"}, {"k": "Q", "name": "Hechizo Luminoso", "desc": "Lux desata una esfera de luz que atrapa e inflige daño hasta a dos unidades enemigas.", "img": "LuxLightBinding.png"}, {"k": "W", "name": "Barrera Prismática", "desc": "Lux lanza su vara y deforma la luz alrededor de cualquier objetivo aliado que alcanza, lo que los protege del daño enemigo.", "img": "LuxPrismaticWave.png"}, {"k": "E", "name": "Singularidad Brillante", "desc": "Dispara una anomalía de luz retorcida en una zona que ralentiza a los enemigos cercanos. Lux puede detonarla para infligir daño a los enemigos en el área de efecto.", "img": "LuxLightStrikeKugel.png"}, {"k": "R", "name": "Chispa Final", "desc": "Tras reunir la energía necesaria, Lux lanza un rayo de luz que inflige daño a todos los objetivos en el área. Además, activa la habilidad pasiva de Lux y restablece la duración de Iluminación.", "img": "LuxR.png"}]}, "Galio": {"key": 3, "title": "el Coloso", "spells": [{"k": "P", "name": "Golpe Colosal", "desc": "Cada cierto tiempo, el siguiente ataque básico de Galio inflige daño mágico adicional en una zona.", "img": "Galio_Passive.png"}, {"k": "Q", "name": "Vientos de Guerra", "desc": "Galio dispara dos ráfagas de viento que convergen en un gran tornado que inflige daño prolongado", "img": "GalioQ.png"}, {"k": "W", "name": "Escudo de Durand", "desc": "Galio adopta una postura defensiva, lo que hace que se mueva más lento. Al dejar la postura, Galio provocará e infligirá daño a los enemigos cercanos.", "img": "GalioW.png"}, {"k": "E", "name": "Golpe Justiciero", "desc": "Galio retrocede un poco, luego se abalanza hacia adelante y levantará en el aire a cualquier campeón enemigo a su paso.", "img": "GalioE.png"}, {"k": "R", "name": "Entrada Heroica", "desc": "Galio designa la posición de un aliado como su punto de aterrizaje, lo que otorga un escudo contra daño mágico a todos los aliados en el área. Después de un momento, Galio se lanza a la ubicación y arroja por el aire a los enemigos cercanos.", "img": "GalioR.png"}]}, "Mordekaiser": {"key": 82, "title": "el Renacido de Hierro", "spells": [{"k": "P", "name": "Oscuridad Creciente", "desc": "Mordekaiser obtiene una poderosa aura de daño y velocidad de movimiento después de asestar 3 ataques o hechizos contra campeones o monstruos.", "img": "MordekaiserPassive.png"}, {"k": "Q", "name": "Aniquilación", "desc": "Mordekaiser golpea el piso con su maza e inflige daño a todos los enemigos alcanzados. El daño aumenta cuando alcanza a un solo enemigo.", "img": "MordekaiserQ.png"}, {"k": "W", "name": "Indestructible", "desc": "Mordekaiser almacena el daño que inflige y recibe para crear un escudo. Puede consumir el escudo para curarse.", "img": "MordekaiserW.png"}, {"k": "E", "name": "Garra del Inframundo", "desc": "Mordekaiser atrae a todos los enemigos en un área.", "img": "MordekaiserE.png"}, {"k": "R", "name": "Reino de la Muerte", "desc": "Mordekaiser arrastra a su víctima a una dimensión distinta con él y roba una parte de sus estadísticas. Si la mata, conservará las estadísticas hasta que la víctima reaparezca.", "img": "MordekaiserR.png"}]}, "Xayah": {"key": 498, "title": "la Rebelde", "spells": [{"k": "P", "name": "Cortes Limpios", "desc": "Después de usar una habilidad, los siguientes ataques básicos de Xayah impactan a todos los enemigos en su camino y sueltan una pluma .", "img": "XayahPassive.png"}, {"k": "Q", "name": "Dagas Dobles", "desc": "Xayah arroja dos dagas que infligen daño y también sueltan Plumas que puede llamar.", "img": "XayahQ.png"}, {"k": "W", "name": "Plumaje Letal", "desc": "Xayah crea una tormenta de cuchillas que aumenta su velocidad de ataque y daño mientras recibe velocidad de movimiento si ataca a un campeón.", "img": "XayahW.png"}, {"k": "E", "name": "Invocadora de Cuchillas", "desc": "Xayah llama a todas las Plumas que soltó, lo que inflige daño e inmoviliza a los enemigos.", "img": "XayahE.png"}, {"k": "R", "name": "Tormenta de Plumas", "desc": "Xayah se eleva, lo que la vuelve imposible de atacar y arroja un abanico de dagas, lo que suelta Plumas que puede llamar.", "img": "XayahR.png"}]}, "Jinx": {"key": 222, "title": "la Bala Perdida", "spells": [{"k": "P", "name": "¡Comienza a Emocionarte!", "desc": "Jinx recibe un enorme aumento de velocidad de movimiento y velocidad de ataque cuando ayuda a eliminar a un campeón enemigo, un monstruo de la jungla épico o una estructura.", "img": "Jinx_Passive.png"}, {"k": "Q", "name": "¡Cambio de Armas!", "desc": "Jinx modifica sus ataques básicos al cambiar entre Pum-Pum, su ametralladora, y Carapescado, su lanzacohetes. Los ataques con Pum-Pum otorgan velocidad de ataque, mientras que los ataques con Carapescado infligen daño de área y tienen mayor alcance, pero consumen maná y tienen menor velocidad de ataque.", "img": "JinxQ.png"}, {"k": "W", "name": "¡Chispas!", "desc": "Jinx usa a Chispita, su pistola de rayos, para disparar un rayo que ralentiza, revela e inflige daño al primer enemigo que golpea.", "img": "JinxW.png"}, {"k": "E", "name": "¡Mascafuegos!", "desc": "Jinx lanza una hilera de granadas paralizantes que explotan tras 5 segundos y envuelven en llamas a los enemigos circundantes. Las Mascafuegos morderán e inmovilizarán a los campeones enemigos que pasen por encima de ellas.", "img": "JinxE.png"}, {"k": "R", "name": "¡¡Supermegacohete Requetemortal!!", "desc": "Jinx dispara un supercohete por todo el mapa que va aumentando su daño a medida que avanza. El cohete explotará al impactar contra un campeón enemigo y tanto este como los enemigos circundantes recibirán una cantidad de daño proporcional a la Vida que les falte en ese momento.", "img": "JinxR.png"}]}, "Veigar": {"key": 45, "title": "el Pequeño Maestro del Mal", "spells": [{"k": "P", "name": "Poder Maligno Fenomenal", "desc": "Veigar es el mal más grande que jamás ha atacado a los habitantes de Runaterra, ¡y cada vez se vuelve más grande! Atacar a un campeón enemigo con un hechizo o lograr un derribo aumenta de forma permanente el poder de habilidad de Veigar.", "img": "VeigarEntropy.png"}, {"k": "Q", "name": "Ataque Maligno", "desc": "Veigar lanza un rayo de energía oscura que inflige daño mágico a los dos primeros enemigos alcanzados. Las unidades asesinadas por el rayo otorgan a Veigar un poco de poder de habilidad permanente.", "img": "VeigarBalefulStrike.png"}, {"k": "W", "name": "Materia Oscura", "desc": "Veigar invoca una gran masa de materia oscura que cae del cielo sobre la ubicación objetivo e inflige daño mágico. Las acumulaciones de Poder de Mal Fenomenal reducen el enfriamiento de Materia Oscura.", "img": "VeigarDarkMatter.png"}, {"k": "E", "name": "Horizonte de Sucesos", "desc": "Veigar manipula los bordes del espacio y crea una jaula que aturde a los enemigos que la atraviesan.", "img": "VeigarEventHorizon.png"}, {"k": "R", "name": "Estallido Primordial", "desc": "Una explosión inflige al campeón enemigo una gran cantidad de daño mágico, que aumenta según la vida que le falte al objetivo.", "img": "VeigarR.png"}]}};
+const VIDEO = (key, k) => {
+  const id = String(key).padStart(4, "0");
+  return `https://d28xe8vt774jo5.cloudfront.net/champion-abilities/${id}/ability_${id}_${k}1`;
+};
+let curChamp = null;
+const picker = document.getElementById("picker");
+picker.innerHTML = TEAMS.flatMap(t => t.players.map(p =>
+  `<button type="button" class="pick" data-team="${t.id}" data-champ="${p.champ}" aria-pressed="false">
+    <img src="icons/${p.champ}.png" alt="">${p.champ}
+  </button>`)).join("");
+picker.addEventListener("click", e => {
+  const b = e.target.closest(".pick");
+  if (b) showChamp(b.dataset.champ, "Q");
+});
+function showChamp(champ, key) {
+  const c = SPELLS[champ];
+  const owner = TEAMS.flatMap(t => t.players.map(p => ({ p, t }))).find(x => x.p.champ === champ);
+  curChamp = champ;
+  picker.querySelectorAll(".pick").forEach(b => b.setAttribute("aria-pressed", b.dataset.champ === champ));
+  const info = document.getElementById("skill-info");
+  info.innerHTML = `
+    <div>
+      <h4>${champ}</h4>
+      <p class="ttl">${c.title}</p>
+    </div>
+    <div class="keys" role="group" aria-label="Habilidades">
+      ${c.spells.map(s => `<button type="button" class="keybtn" data-k="${s.k}" aria-label="${s.k}: ${esc(s.name)}" aria-pressed="false">
+        <img src="spells/${s.img}" alt=""><span>${s.k}</span></button>`).join("")}
+    </div>
+    <div id="skill-text"></div>
+    <p class="skill-player">Main de <b>${esc(owner.p.name)}</b> (${owner.t.name})</p>`;
+  info.querySelectorAll(".keybtn").forEach(b => b.onclick = () => showSkill(b.dataset.k));
+  showSkill(key);
+}
+function showSkill(k) {
+  const c = SPELLS[curChamp];
+  const s = c.spells.find(x => x.k === k);
+  document.querySelectorAll(".keybtn").forEach(b => b.setAttribute("aria-pressed", b.dataset.k === k));
+  document.getElementById("skill-text").innerHTML = `
+    <p class="skill-name">${esc(s.name)}</p>
+    <p class="skill-desc">${esc(s.desc)}</p>`;
+  const screen = document.getElementById("screen");
+  screen.style.backgroundImage = `url("champs/${curChamp}.jpg")`;
+  /* Fondo con el ícono animado; el video de Riot se monta encima si carga */
+  screen.innerHTML = `<div class="art"></div><img class="big" src="spells/${s.img}" alt=""><span class="key">${k}</span>`;
+  const v = document.createElement("video");
+  Object.assign(v, { muted: true, loop: true, autoplay: !REDUCE, playsInline: true, controls: REDUCE });
+  v.setAttribute("aria-label", `Video de ${s.name}`);
+  v.innerHTML = `<source src="${VIDEO(c.key, k)}.webm" type="video/webm"><source src="${VIDEO(c.key, k)}.mp4" type="video/mp4">`;
+  v.style.opacity = "0";
+  v.addEventListener("loadeddata", () => { v.style.transition = "opacity .4s"; v.style.opacity = "1"; });
+  v.querySelector("source:last-child").addEventListener("error", () => v.remove());
+  screen.insertBefore(v, screen.querySelector(".key"));
+}
+showChamp("Draven", "Q");
+
+/* ---------- Cartas con inclinación 3D ---------- */
+if (matchMedia("(hover: hover)").matches && !REDUCE) {
+  document.querySelectorAll(".card").forEach(card => {
+    card.addEventListener("pointermove", e => {
+      const r = card.getBoundingClientRect();
+      const x = (e.clientX - r.left) / r.width, y = (e.clientY - r.top) / r.height;
+      card.classList.add("tilting");
+      card.style.setProperty("--ry", ((x - .5) * 16).toFixed(2) + "deg");
+      card.style.setProperty("--rx", ((.5 - y) * 14).toFixed(2) + "deg");
+      card.style.setProperty("--px", ((x - .5) * -10).toFixed(1) + "px");
+      card.style.setProperty("--py", ((y - .5) * -10).toFixed(1) + "px");
+      card.style.setProperty("--mx", (x * 100).toFixed(1) + "%");
+      card.style.setProperty("--my", (y * 100).toFixed(1) + "%");
+    });
+    card.addEventListener("pointerleave", () => card.classList.remove("tilting"));
+  });
+}
+
+/* ---------- Grieta del Invocador en 3D ---------- */
+/* Recorridos en coordenadas del minimapa (0-1, origen arriba a la izquierda). loop = vuelve al inicio, si no va y viene */
+const RIFT = {
+  Garen:       { path: [[.10, .64], [.10, .14]] },
+  Ezreal:      { path: [[.22, .48], [.33, .42], [.42, .62], [.30, .63]], loop: true },
+  Yasuo:       { path: [[.30, .70], [.47, .53]] },
+  Draven:      { path: [[.36, .895], [.84, .895]] },
+  Lux:         { path: [[.33, .925], [.80, .925]] },
+  Mordekaiser: { path: [[.64, .10], [.15, .10]] },
+  Xayah:       { path: [[.78, .52], [.67, .58], [.58, .38], [.70, .37]], loop: true },
+  Galio:       { path: [[.70, .30], [.53, .47]] },
+  Jinx:        { path: [[.895, .36], [.895, .84]] },
+  Veigar:      { path: [[.925, .40], [.925, .80]] }
+};
+
+function initRift() {
+  const stage = document.getElementById("stage");
+  const tip = document.getElementById("tip");
+  if (!window.THREE) {
+    stage.insertAdjacentHTML("beforeend", `<div class="fallback">No se pudo cargar el mapa 3D en este navegador.</div>`);
+    return;
+  }
+  const S = 10;
+  const toWorld = ([u, v]) => new THREE.Vector3((u - .5) * S, 0, (v - .5) * S);
+
+  const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+  renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+  renderer.outputEncoding = THREE.sRGBEncoding;
+  stage.prepend(renderer.domElement);
+
+  const scene = new THREE.Scene();
+  const camera = new THREE.PerspectiveCamera(38, 2, .1, 100);
+  scene.add(new THREE.AmbientLight(0xffffff, .75));
+  const sun = new THREE.DirectionalLight(0xfff1d6, .7);
+  sun.position.set(-6, 10, 6);
+  scene.add(sun);
+
+  const world = new THREE.Group();
+  scene.add(world);
+
+  /* Tablero: mapa arriba y un zócalo con borde dorado */
+  const loader = new THREE.TextureLoader();
+  const mapTex = loader.load("map11.png", () => draw());
+  mapTex.encoding = THREE.sRGBEncoding;
+  mapTex.anisotropy = renderer.capabilities.getMaxAnisotropy();
+  const base = new THREE.Mesh(
+    new THREE.BoxGeometry(S + .3, .5, S + .3),
+    new THREE.MeshStandardMaterial({ color: 0x1a2230, roughness: .8, metalness: .2 })
+  );
+  base.position.y = -.26;
+  world.add(base);
+  const rim = new THREE.Mesh(
+    new THREE.BoxGeometry(S + .34, .06, S + .34),
+    new THREE.MeshStandardMaterial({ color: 0xc8aa6e, roughness: .4, metalness: .7 })
+  );
+  rim.position.y = -.03;
+  world.add(rim);
+  const board = new THREE.Mesh(
+    new THREE.PlaneGeometry(S, S),
+    new THREE.MeshStandardMaterial({ map: mapTex, roughness: .9 })
+  );
+  board.rotation.x = -Math.PI / 2;
+  board.position.y = .005;
+  world.add(board);
+
+  /* Fichas: ícono circular con aro del color del equipo, pin y sombra */
+  const tokens = [];
+  const shadowGeo = new THREE.CircleGeometry(.32, 32);
+  const shadowMat = new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: .35, depthWrite: false });
+  TEAMS.forEach(t => t.players.forEach((p, i) => {
+    const route = RIFT[p.champ];
+    if (!route) return;
+    const ring = t.id === 1 ? "#4a9de0" : "#e0524a";
+    const cv = document.createElement("canvas");
+    cv.width = cv.height = 256;
+    const tex = new THREE.CanvasTexture(cv);
+    tex.encoding = THREE.sRGBEncoding;
+    const img = new Image();
+    img.onload = () => {
+      const g = cv.getContext("2d");
+      g.save();
+      g.beginPath(); g.arc(128, 128, 110, 0, Math.PI * 2); g.clip();
+      g.drawImage(img, 18, 18, 220, 220);
+      g.restore();
+      g.lineWidth = 16; g.strokeStyle = ring;
+      g.beginPath(); g.arc(128, 128, 112, 0, Math.PI * 2); g.stroke();
+      if (p.lead) {
+        g.lineWidth = 6; g.strokeStyle = "#c8aa6e";
+        g.beginPath(); g.arc(128, 128, 124, 0, Math.PI * 2); g.stroke();
+      }
+      tex.needsUpdate = true;
+      draw();
+    };
+    img.src = `icons/${p.champ}.png`;
+
+    const sprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, depthTest: true }));
+    sprite.scale.set(.95, .95, 1);
+    sprite.userData = { team: t, player: p };
+    const pin = new THREE.Mesh(
+      new THREE.CylinderGeometry(.03, .03, 1, 8),
+      new THREE.MeshStandardMaterial({ color: ring, emissive: ring, emissiveIntensity: .35 })
+    );
+    const shadow = new THREE.Mesh(shadowGeo, shadowMat);
+    shadow.rotation.x = -Math.PI / 2;
+    shadow.position.y = .02;
+    const grp = new THREE.Group();
+    grp.add(sprite, pin, shadow);
+    world.add(grp);
+
+    const pts = route.path.map(toWorld);
+    if (route.loop) pts.push(pts[0].clone());
+    const lens = pts.slice(1).map((q, k) => q.distanceTo(pts[k]));
+    const total = lens.reduce((a, b) => a + b, 0);
+    tokens.push({ grp, sprite, pin, pts, lens, total, loop: !!route.loop, speed: .45 + (i % 3) * .08, phase: i * .7 + t.id * 1.3 });
+  }));
+
+  function along(tk, d) {
+    for (let k = 0; k < tk.lens.length; k++) {
+      if (d <= tk.lens[k]) return tk.pts[k].clone().lerp(tk.pts[k + 1], d / tk.lens[k]);
+      d -= tk.lens[k];
+    }
+    return tk.pts[tk.pts.length - 1].clone();
+  }
+  function place(time) {
+    tokens.forEach(tk => {
+      const s = time * tk.speed * .35 + tk.phase;
+      let d;
+      if (tk.loop) d = (s % tk.total + tk.total) % tk.total;
+      else { const c = tk.total * 2, m = (s % c + c) % c; d = m < tk.total ? m : c - m; }
+      /* Laners: ondas suaves para que se detengan cerca de la ola de súbditos */
+      if (!tk.loop) d = tk.total * (.5 - .5 * Math.cos(Math.PI * d / tk.total));
+      const pos = REDUCE ? along(tk, tk.total * .55) : along(tk, d);
+      const bob = REDUCE ? 0 : Math.sin(time * 2.2 + tk.phase) * .08;
+      tk.grp.position.copy(pos);
+      tk.sprite.position.y = 1.15 + bob;
+      tk.pin.position.y = .5 + bob / 2;
+      tk.pin.scale.y = 1 + bob;
+    });
+  }
+
+  /* Cámara orbital simple: arrastre horizontal gira, vertical inclina */
+  let yaw = 0, pitch = .82, targetYaw = 0, auto = !REDUCE, idleTimer = null;
+  const dist = 15.5;
+  function setCamera() {
+    camera.position.set(Math.sin(yaw) * Math.cos(pitch) * dist, Math.sin(pitch) * dist, Math.cos(yaw) * Math.cos(pitch) * dist);
+    camera.lookAt(0, 0, 0);
+  }
+  function resize() {
+    const w = stage.clientWidth, h = stage.clientHeight;
+    renderer.setSize(w, h, false);
+    camera.aspect = w / h;
+    camera.fov = w / h < 1.2 ? 52 : 38;
+    camera.updateProjectionMatrix();
+    draw();
+  }
+  new ResizeObserver(resize).observe(stage);
+
+  let dragging = false, lastX = 0, lastY = 0, moved = 0;
+  stage.addEventListener("pointerdown", e => {
+    dragging = true; moved = 0; lastX = e.clientX; lastY = e.clientY;
+    auto = false; clearTimeout(idleTimer);
+  });
+  addEventListener("pointerup", () => {
+    if (!dragging) return;
+    dragging = false; stage.classList.remove("dragging");
+    if (!REDUCE) idleTimer = setTimeout(() => { auto = true; }, 4000);
+  });
+  addEventListener("pointermove", e => {
+    if (!dragging) return;
+    const dx = e.clientX - lastX, dy = e.clientY - lastY;
+    moved += Math.abs(dx) + Math.abs(dy);
+    if (moved > 4) stage.classList.add("dragging");
+    targetYaw -= dx * .008;
+    pitch = Math.min(1.35, Math.max(.45, pitch + dy * .005));
+    lastX = e.clientX; lastY = e.clientY;
+    draw();
+  });
+
+  /* Hover y click sobre fichas */
+  const ray = new THREE.Raycaster(), mouse = new THREE.Vector2();
+  let hovered = null;
+  function pick(e) {
+    const r = renderer.domElement.getBoundingClientRect();
+    mouse.set(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1);
+    ray.setFromCamera(mouse, camera);
+    const hit = ray.intersectObjects(tokens.map(t => t.sprite))[0];
+    return hit ? hit.object : null;
+  }
+  function showTip(obj) {
+    if (!obj) { tip.hidden = true; stage.style.cursor = ""; return; }
+    const { team, player } = obj.userData;
+    const v = obj.getWorldPosition(new THREE.Vector3()).project(camera);
+    tip.style.left = ((v.x + 1) / 2 * stage.clientWidth) + "px";
+    tip.style.top = ((1 - v.y) / 2 * stage.clientHeight - 20) + "px";
+    tip.innerHTML = `<b>${esc(player.name)}</b> <span>${player.champ} · ${team.name}</span>`;
+    tip.hidden = false;
+    stage.style.cursor = "pointer";
+  }
+  stage.addEventListener("pointermove", e => { if (!dragging) { hovered = pick(e); showTip(hovered); } });
+  stage.addEventListener("pointerleave", () => { hovered = null; showTip(null); });
+  stage.addEventListener("click", e => {
+    if (moved > 6) return;
+    const obj = pick(e);
+    if (obj) openDetail(obj.userData.team, obj.userData.player);
+  });
+
+  /* Bucle: solo corre con la escena visible */
+  let visible = true, raf = 0, last = performance.now(), clock = 0;
+  function draw() {
+    yaw += (targetYaw - yaw) * .15;
+    setCamera();
+    place(clock);
+    if (hovered) showTip(hovered);
+    renderer.render(scene, camera);
+  }
+  function loop(now) {
+    const dt = Math.min(.05, (now - last) / 1000);
+    last = now;
+    if (!REDUCE) clock += dt;
+    if (auto) targetYaw += dt * .12;
+    draw();
+    raf = visible ? requestAnimationFrame(loop) : 0;
+  }
+  new IntersectionObserver(([en]) => {
+    visible = en.isIntersecting;
+    if (visible && !raf) { last = performance.now(); raf = requestAnimationFrame(loop); }
+  }).observe(stage);
+  resize();
+}
+try { initRift(); } catch (err) {
+  document.getElementById("stage").insertAdjacentHTML("beforeend", `<div class="fallback">No se pudo cargar el mapa 3D en este navegador.</div>`);
+}
+</script>
+
+</body>
+</html>
