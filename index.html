@@ -569,7 +569,18 @@ const TEAMS = [
           ["bad", "Novato en solo", "Solo 28 partidas de Solo/Duo esta temporada"]
         ]
       },
-      { name: "Eurkevincopix23", champ: "Yasuo" }
+      {
+        name: "Kevincopix", champ: "Yasuo", riot: "kevincopix#6386", level: 81, kda: 1.21, kp: 31,
+        flex: { tier: "Iron 1", lp: 45, w: 17, l: 23 },
+        mastery: [["Yasuo", 207661], ["Aphelios", 26979], ["Lux", 25849], ["Mordekaiser", 23615]],
+        tags: [
+          ["good", "One-trick Yasuo", "207 mil puntos de maestría con Yasuo, casi 8 veces su segundo campeón"],
+          ["good", "En subida", "50% de victorias en sus últimas 20 partidas; en la temporada lleva 43%"],
+          ["bad", "Fuera de su rol", "Juega mid el 50% del tiempo y aquí va de ADC"],
+          ["bad", "KDA bajo", "1.21 en sus últimas 20 partidas, el más bajo de los encontrados"],
+          ["bad", "Lejos de las peleas", "Participa solo en el 31% de los asesinatos de su equipo"]
+        ]
+      }
     ]
   },
   {
@@ -605,8 +616,18 @@ const TEAMS = [
           ["bad", "Lejos de las peleas", "Participa solo en el 42% de los asesinatos de su equipo"]
         ]
       },
-      { name: "Blu", alias: "Sebas", champ: "Ezreal" },
-      { name: "Isaco05", champ: "Veigar" },
+      {
+        name: "Blu Ω", alias: "Sebas", champ: "Ezreal", riot: "blu Ω#0101",
+        tags: [["bad", "Cuenta nueva", "Unranked y sin temporadas clasificatorias"]]
+      },
+      {
+        name: "Isaco5", champ: "Veigar", riot: "Isaco5#LAN", level: 43,
+        mastery: [["Diana", 48447], ["Veigar", 33700], ["Warwick", 24136], ["Lux", 19167]],
+        tags: [
+          ["good", "Veigar en su top", "Veigar es su 2.º campeón con más maestría (33.700 puntos)"],
+          ["bad", "Sin ranked", "Unranked en Solo/Duo y Flex"]
+        ]
+      },
       {
         name: "GeorgeMJ24", champ: "Jinx", riot: "GeorgeMJ24#LAN", level: 174,
         mastery: [["Jinx", 134993], ["Yone", 65429], ["Veigar", 54372], ["Lux", 46317]],
@@ -663,6 +684,11 @@ function statsHtml(p) {
     <div class="row"><span>Nivel</span><b>${p.level}</b></div>
     <span class="hint">Click para ver todo</span>`;
   }
+  if (!p.solo && p.riot) return `
+    <div class="row"><span>Solo/Duo</span><b>Unranked</b></div>
+    ${p.flex ? `<div class="row"><span>Flex</span><b>${tierHtml(p.flex.tier)} ${p.flex.lp} LP</b></div>` : ""}
+    ${p.level ? `<div class="row"><span>Nivel</span><b>${p.level}</b></div>` : ""}
+    <span class="hint">Click para ver ficha</span>`;
   if (!p.solo) return `<p class="none">Sin estadísticas en op.gg</p><span class="hint">Click para ver ficha</span>`;
   return `
     <div class="row"><span>Solo/Duo</span><b>${tierHtml(p.solo.tier)} ${p.solo.lp} LP</b></div>
@@ -727,7 +753,7 @@ function openDetail(t, p) {
         <span class="d-team" style="color:${color}">${t.name}${p.lead ? " · Líder" : ""}</span>
         <h4 id="d-name">${esc(p.name)}</h4>
         <p>Main <b>${p.champ}</b></p>
-        ${p.riot ? `<p>${esc(p.riot)} · Nivel <b>${p.level}</b>${p.kda ? ` · KDA <b>${p.kda.toFixed(2)}</b>` : ""}</p>` : ""}
+        ${p.riot ? `<p>${esc(p.riot)}${p.level ? ` · Nivel <b>${p.level}</b>` : ""}${p.kda ? ` · KDA <b>${p.kda.toFixed(2)}</b>` : ""}</p>` : ""}
       </div>
     </div>
     <div class="d-body">
@@ -735,7 +761,7 @@ function openDetail(t, p) {
         <div class="queues">${queueHtml("Solo/Duo", p.solo)}${queueHtml("Flexible", p.flex)}</div>
         <div>
           <h5>Maestría</h5>
-          <div class="mast">${p.mastery.map(([c, pts]) => `<div class="${c === p.champ ? "is-main" : ""}"><span>${c}</span><b>${fmt(pts)} pts</b></div>`).join("")}</div>
+          <div class="mast">${(p.mastery || []).length ? "" : `<p class="empty">op.gg no muestra maestrías de esta cuenta.</p>`}${(p.mastery || []).map(([c, pts]) => `<div class="${c === p.champ ? "is-main" : ""}"><span>${c}</span><b>${fmt(pts)} pts</b></div>`).join("")}</div>
         </div>`
       : `<p class="empty">No hay estadísticas de este jugador en op.gg LAN. Si su Riot ID usa otro tag (por ejemplo Nombre#1234), se puede agregar después.</p>`}
     </div>
@@ -775,7 +801,7 @@ function duelRank(p) {
   if (p.solo) return tierHtml(p.solo.tier) + ` ${p.solo.lp} LP`;
   if (p.note) return p.note;
   if (p.hist) return `Sin clasificar · pico ${tierHtml(p.hist.reduce((a, b) => eloValue(b[1], b[2]) > eloValue(a[1], a[2]) ? b : a)[1])}`;
-  return "Sin datos en op.gg";
+  return p.riot ? "Unranked" : "Sin datos en op.gg";
 }
 document.getElementById("duels").innerHTML = LANE_ORDER.map(lane => {
   const i = LANES.indexOf(lane);
@@ -852,7 +878,18 @@ function sparkHtml(p) {
         ${p.tags.map(([kind, label, why]) => `<span class="badge ${kind}" tabindex="0" title="${esc(why)}" data-tip="${esc(why)}">${label}</span>`).join("")}
       </div></td>
     </tr>`).join("") +
-    rest.map(p => `<tr>
+    rest.filter(p => p.riot).map(p => `<tr>
+      <td><span class="pos">-</span></td>
+      <td>${who(p)}</td>
+      <td class="num">Unranked<span class="sub">${p.flex ? `Flex: ${tierHtml(p.flex.tier)} ${p.flex.lp} LP` : esc(p.riot)}</span></td>
+      <td class="num">${p.flex ? `<span class="big-num">${wrHtml(p.flex)}</span><span class="sub">${p.flex.w}V ${p.flex.l}D en Flex</span>` : `<span class="big-num">-</span>`}</td>
+      <td class="num">${p.kda ? `<span class="big-num">${p.kda.toFixed(2)}</span><span class="sub">KP ${p.kp}%</span>` : `<span class="big-num">-</span>`}</td>
+      <td class="nodata">Sin temporadas en Solo/Duo</td>
+      <td class="traits"><div class="badges">
+        ${(p.tags || []).map(([kind, label, why]) => `<span class="badge ${kind}" tabindex="0" title="${esc(why)}" data-tip="${esc(why)}">${label}</span>`).join("")}
+      </div></td>
+    </tr>`).join("") +
+    rest.filter(p => !p.riot).map(p => `<tr>
       <td><span class="pos">-</span></td>
       <td>${who(p)}</td>
       <td class="nodata" colspan="5">Sin perfil en op.gg LAN con este nombre. No se puede clasificar.</td>
