@@ -539,7 +539,20 @@ const TEAMS = [
   {
     id: 1, name: "Equipo 1",
     players: [
-      { name: "Kinga Z", lead: true, champ: "Draven", note: "Llegó a Master" },
+      {
+        name: "Kinga Z", lead: true, champ: "Draven", riot: "Kinga Z#ZZZ", level: 575, kda: 2.02,
+        solo: { tier: "Emerald 4", lp: 22, w: 41, l: 25 },
+        flex: { tier: "Platinum 3", lp: 45, w: 45, l: 44 },
+        mastery: [["Draven", 338249], ["Aatrox", 153283], ["Master Yi", 148015], ["Kai'Sa", 142050]],
+        kp: 43, wr20: 50, role: "Jungla 39%, Top 34%",
+        hist: [["S2022", "Gold 1", 19], ["S2023 S2", "Gold 1", 37], ["S2024 S1", "Platinum 4", 75], ["S2024 S2", "Gold 1", 16], ["S2025", "Gold 4", 35]],
+        tags: [
+          ["good", "Mejor elo", "Esmeralda 4, el rango más alto de los diez"],
+          ["good", "Winrate alto", "62% de victorias en Solo/Duo esta temporada (41V 25D)"],
+          ["good", "Main de verdad", "Draven es su campeón con más maestría (338 mil puntos)"],
+          ["bad", "En bajón", "En sus últimas 20 partidas: KDA 2.02 (3.21 en la temporada) y 43% de participación (56% en la temporada)"]
+        ]
+      },
       {
         name: "Cazamancós", champ: "Galio", riot: "Cazamancós#LAN", level: 154, kda: 2.51,
         solo: { tier: "Silver 3", lp: 68, w: 159, l: 167 },
@@ -594,7 +607,7 @@ const TEAMS = [
         kp: 53, wr20: 50, role: "Jungla 91%",
         hist: [["S2023 S2", "Emerald 4", 1], ["S2024 S1", "Emerald 4", 1], ["S2024 S2", "Emerald 4", 9], ["S2024 S3", "Platinum 4", 0], ["S2025", "Platinum 4", 0]],
         tags: [
-          ["good", "Mejor elo", "Platino 3, con temporadas pasadas en Esmeralda"],
+          ["good", "Ex Esmeralda", "Platino 3 hoy; estuvo en Esmeralda 4 en 2023 y 2024"],
           ["good", "KDA alto", "3.33 en sus últimas 20 partidas, el mejor de los encontrados"],
           ["good", "Siempre en la pelea", "Participa en el 53% de los asesinatos de su equipo"],
           ["bad", "Fuera de su rol", "Es jungla el 91% del tiempo"],
